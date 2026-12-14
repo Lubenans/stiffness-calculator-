@@ -60,6 +60,11 @@
       return [w1 * L / 2 + 3 * q * L / 20, w1 * L * L / 12 + q * L * L / 30,
               w1 * L / 2 + 7 * q * L / 20, -w1 * L * L / 12 - q * L * L / 20];
     }
+    if (load.type === 'moment') {
+      var M0 = +load.M || 0, am = +load.a || 0, bm = L - am, L3 = L * L * L;
+      return [6 * M0 * am * bm / L3, M0 * bm * (2 * am - bm) / (L * L),
+              -6 * M0 * am * bm / L3, M0 * am * (2 * bm - am) / (L * L)];
+    }
     if (load.type === 'point') {
       var P = +load.P || 0, a = +load.a || 0, b = L - a;
       return [P * b * b * (3 * a + b) / Math.pow(L, 3), P * a * b * b / (L * L),
@@ -160,17 +165,18 @@
     np = np || 40;
     var L = m.L, e = m.ends, ld = m.load || { type: 'none' }, pts = [];
     var w = ld.type === 'udl' ? (+ld.w || 0) : (ld.type === 'tri' ? (+ld.w1 || 0) : 0);
-    var dq = ld.type === 'tri' ? ((+ld.w2 || 0) - (+ld.w1 || 0)) : 0, P = ld.type === 'point' ? (+ld.P || 0) : 0, a = ld.type === 'point' ? (+ld.a || 0) : 0;
+    var dq = ld.type === 'tri' ? ((+ld.w2 || 0) - (+ld.w1 || 0)) : 0, P = ld.type === 'point' ? (+ld.P || 0) : 0, a = (ld.type === 'point' || ld.type === 'moment') ? (+ld.a || 0) : 0;
+    var Mc = ld.type === 'moment' ? (+ld.M || 0) : 0;
     var d = m.dLocal, frame = m.T !== null && m.T !== undefined;
     var v1 = frame ? d[1] : d[0], t1 = frame ? d[2] : d[1], v2 = frame ? d[4] : d[2], t2 = frame ? d[5] : d[3];
     var u1 = frame ? d[0] : 0, u2 = frame ? d[3] : 0;
     var xs = [];
     for (var i = 0; i <= np; i++) xs.push(L * i / np);
-    if (P && a > 0 && a < L) xs.push(a - 1e-9, a + 1e-9);
+    if ((P || Mc) && a > 0 && a < L) xs.push(a - 1e-9, a + 1e-9);
     xs.sort(function (p, q) { return p - q; });
     xs.forEach(function (x) {
       var V = e.V1 - w * x - dq * x * x / (2 * L) - (x > a ? P : 0);
-      var M = -e.M1 + e.V1 * x - w * x * x / 2 - dq * x * x * x / (6 * L) - (x > a ? P * (x - a) : 0);
+      var M = -e.M1 + e.V1 * x - w * x * x / 2 - dq * x * x * x / (6 * L) - (x > a ? P * (x - a) : 0) - (x > a ? Mc : 0);
       if (ld.type === 'fem') { V = e.V1 + (-e.V2 - e.V1) * x / L; M = -e.M1 + (e.M2 + e.M1) * x / L; }
       var xi = x / L;
       var v = v1 * (1 - 3 * xi * xi + 2 * xi * xi * xi) + t1 * L * (xi - 2 * xi * xi + xi * xi * xi) +

@@ -84,9 +84,10 @@
       h += '<td><input class="num" type="number" step="any" data-p="members.' + i + '.I" value="' + mb.I + '"></td>';
       if (frame) h += '<td><input class="num" type="number" step="any" data-p="members.' + i + '.A" value="' + mb.A + '"></td>';
       var lt = mb.load.type;
-      h += '<td><select data-ltype="' + i + '"><option value="none"' + (lt === 'none' ? ' selected' : '') + '>None</option><option value="udl"' + (lt === 'udl' ? ' selected' : '') + '>Uniform (w)</option><option value="tri"' + (lt === 'tri' ? ' selected' : '') + '>Triangular or trapezoidal (w1 to w2)</option><option value="point"' + (lt === 'point' ? ' selected' : '') + '>Point load (P at a)</option><option value="fem"' + (lt === 'fem' ? ' selected' : '') + '>Fixed-end values</option></select></td><td>';
+      h += '<td><select data-ltype="' + i + '"><option value="none"' + (lt === 'none' ? ' selected' : '') + '>None</option><option value="udl"' + (lt === 'udl' ? ' selected' : '') + '>Uniform (w)</option><option value="tri"' + (lt === 'tri' ? ' selected' : '') + '>Triangular or trapezoidal (w1 to w2)</option><option value="moment"' + (lt === 'moment' ? ' selected' : '') + '>Point moment (M at a)</option><option value="point"' + (lt === 'point' ? ' selected' : '') + '>Point load (P at a)</option><option value="fem"' + (lt === 'fem' ? ' selected' : '') + '>Fixed-end values</option></select></td><td>';
       if (lt === 'udl') h += '<div class="bar" style="gap:6px"><span class="lab">w kN/m</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.w" value="' + (mb.load.w || 0) + '"></div>';
       else if (lt === 'tri') h += '<div class="bar" style="gap:6px"><span class="lab">w1 kN/m (near)</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.w1" value="' + (mb.load.w1 || 0) + '"><span class="lab">w2 kN/m (far)</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.w2" value="' + (mb.load.w2 || 0) + '"></div>';
+      else if (lt === 'moment') h += '<div class="bar" style="gap:6px"><span class="lab">M kN.m (ccw +)</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.M" value="' + (mb.load.M || 0) + '"><span class="lab">a m</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.a" value="' + (mb.load.a || 0) + '"></div>';
       else if (lt === 'point') h += '<div class="bar" style="gap:6px"><span class="lab">P kN</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.P" value="' + (mb.load.P || 0) + '"><span class="lab">a m</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.a" value="' + (mb.load.a || 0) + '"></div>';
       else if (lt === 'fem') {
         h += '<div class="bar" style="gap:6px">';
@@ -254,6 +255,9 @@
           if (hx > 6) s += '<line x1="' + (bx3 + nx * sgt * hx) + '" y1="' + (by3 + ny * sgt * hx) + '" x2="' + (bx3 + nx * sgt * 5) + '" y2="' + (by3 + ny * sgt * 5) + '" stroke="#8A1C1C" stroke-width="1.4" marker-end="url(#ah)"/>';
         }
         s += '<text x="' + ((x1 + x2) / 2 + nx * sgt * (hh + 12)) + '" y="' + ((y1 + y2) / 2 + ny * sgt * (hh + 12) + 4) + '" font-size="11" text-anchor="middle" style="fill:#8A1C1C">' + fmt(Math.abs(t1), 4) + ' to ' + fmt(Math.abs(t2), 4) + ' kN/m</text>';
+      } else if (ld.type === 'moment' && +ld.M) {
+        var f4 = Math.min(1, Math.max(0, (+ld.a || 0) / Lw)), bx4 = x1 + (x2 - x1) * f4, by4 = y1 + (y2 - y1) * f4, ccw = ld.M > 0, rr2 = 17;
+        s += '<path d="M' + (bx4 + rr2) + ' ' + by4 + ' A' + rr2 + ' ' + rr2 + ' 0 1 ' + (ccw ? 0 : 1) + ' ' + (bx4 - rr2 * 0.2) + ' ' + (by4 + (ccw ? -1 : 1) * rr2 * 0.98) + '" fill="none" stroke="#8A1C1C" stroke-width="2" marker-end="url(#ah)"/><text x="' + (bx4 + rr2 + 8) + '" y="' + (by4 - rr2 - 8) + '" font-size="11" style="fill:#8A1C1C">' + fmt(Math.abs(ld.M), 4) + ' kN.m</text>';
       } else if (ld.type === 'point' && +ld.P) {
         var f2 = Math.min(1, Math.max(0, (+ld.a || 0) / Lw)), bx2 = x1 + (x2 - x1) * f2, by2 = y1 + (y2 - y1) * f2, sg2 = ld.P > 0 ? 1 : -1;
         s += '<line x1="' + (bx2 + nx * sg2 * 44) + '" y1="' + (by2 + ny * sg2 * 44) + '" x2="' + (bx2 + nx * sg2 * 5) + '" y2="' + (by2 + ny * sg2 * 5) + '" stroke="#8A1C1C" stroke-width="2" marker-end="url(#ah)"/>';
@@ -523,7 +527,7 @@
     if (t.id === 'sym') { state.model.symbolic = t.checked; state.model.members.forEach(function (b) { if (t.checked) { b.E = 1; b.I = 1; } else { b.E = 200; b.I = 100; } }); touch(true); return; }
     if (t.dataset.mat !== undefined) { var mv = +t.value, ME = [200, 70, 25, 10]; if (mv >= 0) { state.model.members[+t.dataset.mat].E = ME[mv]; touch(true); } return; }
     if (t.dataset.sup !== undefined) { var i = +t.dataset.sup, v = +t.value; if (v >= 0) { var n = state.model.nodes[i]; n.rest = supList()[v][1].slice(); n.settle = n.settle.map(function (s, d) { return n.rest[d] ? s : 0; }); touch(true); } return; }
-    if (t.dataset.ltype !== undefined) { var mb = state.model.members[+t.dataset.ltype]; var ty = t.value; mb.load = ty === 'udl' ? { type: 'udl', w: 0 } : ty === 'tri' ? { type: 'tri', w1: 0, w2: 0 } : ty === 'point' ? { type: 'point', P: 0, a: 0 } : ty === 'fem' ? { type: 'fem', fem: [0, 0, 0, 0] } : { type: 'none' }; touch(true); return; }
+    if (t.dataset.ltype !== undefined) { var mb = state.model.members[+t.dataset.ltype]; var ty = t.value; mb.load = ty === 'udl' ? { type: 'udl', w: 0 } : ty === 'tri' ? { type: 'tri', w1: 0, w2: 0 } : ty === 'point' ? { type: 'point', P: 0, a: 0 } : ty === 'moment' ? { type: 'moment', M: 0, a: 0 } : ty === 'fem' ? { type: 'fem', fem: [0, 0, 0, 0] } : { type: 'none' }; touch(true); return; }
     if (t.dataset.p && t.tagName === 'SELECT') { setPath(state.model, t.dataset.p, +t.value); touch(false); }
   });
   document.addEventListener('click', function (e) {
