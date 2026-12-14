@@ -158,10 +158,10 @@ details.about ol{margin:0;padding-left:20px}
       <li>Axial force produces a uniform stress over the whole cross-section.</li>
       <li>Plane sections remain plane in bending (Euler-Bernoulli beam theory), and shear deformation is neglected.</li>
       <li>Beams: axial deformation is neglected. Frames: axial and bending deformations are both included (the AE/L terms).</li>
-      <li>Joints are rigid: members meeting at a node have the same displacement and rotation there.</li>
+      <li>Joints are rigid: members meeting at a node have the same displacement and rotation there. Internal hinges (member end releases) are not modelled.</li>
       <li>Supports are pins, rollers or fixed supports, and a support settlement can be prescribed.</li>
       <li>Loads act at nodes or on members. Member loads are replaced by fixed-end forces (FEM), reversed into the load vector, and added back to the reactions at the end.</li>
-      <li>Sign convention: x to the right, y up, counter-clockwise rotation and moment positive.</li>
+      <li>Sign convention: x to the right, y up, counter-clockwise rotation and moment positive. Loads applied at nodes are positive along the positive axes (a downward node load is negative). Member loads (w, w1, w2, P) are entered positive when they act downward, toward -y' of the member; a point moment M is positive counter-clockwise.</li>
     </ol>
     <p style="margin-top:12px">These are the standard assumptions of the matrix stiffness method, and every result in this calculator is based on them.</p>
   </div>
