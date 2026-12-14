@@ -110,6 +110,15 @@ i.sw.hl{background:rgba(25,25,25,.09)}i.sw.ov{background:rgba(25,25,25,.26)}
 .qcard{border:1px solid var(--rule);padding:18px;margin-top:14px;border-radius:8px}
 .qt{font-family:var(--serif);font-size:19px;line-height:1.5;letter-spacing:-.01em;margin-top:4px}
 .qans{margin-top:14px;font-size:14px;border-top:1px solid var(--rule);padding-top:12px}
+details.about{border:1px solid var(--rule);margin-top:8px}
+details.about summary{cursor:pointer;padding:18px 24px;font-family:var(--serif);font-size:clamp(20px,2.6vw,26px);letter-spacing:-.03em;list-style:none}
+details.about summary::-webkit-details-marker{display:none}
+details.about summary::after{content:"+";float:right;font-family:var(--sans);color:var(--faint)}
+details.about[open] summary::after{content:"\2212"}
+details.about .body{padding:0 24px 22px}
+details.about h3{font-size:11px;text-transform:uppercase;letter-spacing:.16em;color:var(--faint);font-weight:500;margin:18px 0 8px}
+details.about p,details.about li{font-size:13.5px;line-height:1.75;color:var(--dim);margin:0 0 6px}
+details.about ol{margin:0;padding-left:20px}
 </style>
 </head>
 <body data-tab="model">
@@ -136,6 +145,27 @@ i.sw.hl{background:rgba(25,25,25,.09)}i.sw.ov{background:rgba(25,25,25,.26)}
   <section class="view" id="v-diagrams" hidden></section>
   <section class="view" id="v-learn" hidden></section>
   <section class="view" id="v-assembly" hidden></section>
+<details class="about" id="about">
+  <summary>Purpose and assumptions</summary>
+  <div class="body">
+    <h3>Purpose</h3>
+    <p>This calculator is an educational tool built for CE 306 Structural Analysis II, lectures 6 and 7. It shows every step of the hand solution (code numbers, member and structure stiffness matrices, the Q and D vectors, partitioning, reactions and member end forces). Commercial programs return only the final results; this one shows the working on purpose, so that students can check their own hand solutions against it. It is a checking aid and does not replace the hand solution.</p>
+    <h3>Assumptions of the model</h3>
+    <ol>
+      <li>The material is linear elastic (Hooke's law), displacements are small, and superposition is valid.</li>
+      <li>Members are prismatic: E, I and A are constant along each member.</li>
+      <li>The structure is planar: all members and loads lie in one plane, and bending is about the axis perpendicular to it.</li>
+      <li>Axial force produces a uniform stress over the whole cross-section.</li>
+      <li>Plane sections remain plane in bending (Euler-Bernoulli beam theory), and shear deformation is neglected.</li>
+      <li>Beams: axial deformation is neglected. Frames: axial and bending deformations are both included (the AE/L terms).</li>
+      <li>Joints are rigid: members meeting at a node have the same displacement and rotation there.</li>
+      <li>Supports are pins, rollers or fixed supports, and a support settlement can be prescribed.</li>
+      <li>Loads act at nodes or on members. Member loads are replaced by fixed-end forces (FEM), reversed into the load vector, and added back to the reactions at the end.</li>
+      <li>Sign convention: x to the right, y up, counter-clockwise rotation and moment positive.</li>
+    </ol>
+    <p style="margin-top:12px">These are the standard assumptions of the matrix stiffness method. Check this list against the assumptions given in your lecture slides.</p>
+  </div>
+</details>
 </main>
 <script src="engine.js"></script>
 <script src="presets.js"></script>
