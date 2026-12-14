@@ -151,19 +151,25 @@ details.about ol{margin:0;padding-left:20px}
     <h3>Purpose</h3>
     <p>This calculator is an educational tool built for CE 306 Structural Analysis II, lectures 6 and 7. It shows every step of the hand solution (code numbers, member and structure stiffness matrices, the Q and D vectors, partitioning, reactions and member end forces). Commercial programs return only the final results; this one shows the working on purpose, so that students can check their own hand solutions against it. It is a checking aid and does not replace the hand solution.</p>
     <h3>Assumptions of the model</h3>
+    <p>These are the assumptions stated in lecture 7 (Stiffness Matrix Analysis Applications):</p>
     <ol>
-      <li>The material is linear elastic (Hooke's law), displacements are small, and superposition is valid.</li>
-      <li>Members are prismatic: E, I and A are constant along each member.</li>
-      <li>The structure is planar: all members and loads lie in one plane, and bending is about the axis perpendicular to it.</li>
-      <li>Axial force produces a uniform stress over the whole cross-section.</li>
-      <li>Plane sections remain plane in bending (Euler-Bernoulli beam theory), and shear deformation is neglected.</li>
-      <li>Beams: axial deformation is neglected. Frames: axial and bending deformations are both included (the AE/L terms).</li>
-      <li>Joints are rigid: members meeting at a node have the same displacement and rotation there. Internal hinges (member end releases) are not modelled.</li>
-      <li>Supports are pins, rollers or fixed supports, and a support settlement can be prescribed.</li>
-      <li>Loads act at nodes or on members. Member loads are replaced by fixed-end forces (FEM), reversed into the load vector, and added back to the reactions at the end.</li>
-      <li>Sign convention: x to the right, y up, counter-clockwise rotation and moment positive. Loads applied at nodes are positive along the positive axes (a downward node load is negative). Member loads (w, w1, w2, P) are entered positive when they act downward, toward -y' of the member; a point moment M is positive counter-clockwise.</li>
+      <li>The members have negligible weight relative to the external loads.</li>
+      <li>The members have a constant area and stiffness along their length.</li>
+      <li>The stress on any cross-section is uniform.</li>
+      <li>The structure is linearly elastic.</li>
+      <li>The loads are applied to the joints only. Loads on a member are first replaced by equivalent joint loads, as explained below.</li>
+      <li>The structure is two-dimensional.</li>
     </ol>
-    <p style="margin-top:12px">These are the standard assumptions of the matrix stiffness method, and every result in this calculator is based on them.</p>
+    <h3>How the calculator applies the lectures</h3>
+    <ol>
+      <li>Beams (lecture 6): each node has two degrees of freedom, a vertical displacement and a rotation, and axial deformation is neglected.</li>
+      <li>Frames (lecture 7): each node has three degrees of freedom, and both axial and bending deformations are included (the AE/L terms).</li>
+      <li>The lowest code numbers are given to the unknown displacements and the highest to the restrained ones. The solution follows Q = KD, split into Qk = K11 Du + K12 Dk and Qu = K21 Du + K22 Dk.</li>
+      <li>Member loads are replaced by fixed-end forces (FEM), reversed into the load vector Qk, and the original FEM is added back to the reactions at the end.</li>
+      <li>A support settlement can be prescribed. Internal hinges (member end releases) are not modelled.</li>
+      <li>Sign convention: x to the right, y up, counter-clockwise rotation and moment positive. Loads applied at nodes are positive along the positive axes (a downward node load is negative). Member loads (w, w1, w2, P) are entered positive when they act downward, toward -y' of the member, and a point moment M is positive counter-clockwise.</li>
+    </ol>
+    <p style="margin-top:12px">These assumptions follow the CE 306 lectures, and every result in this calculator is based on them.</p>
   </div>
 </details>
 </main>
