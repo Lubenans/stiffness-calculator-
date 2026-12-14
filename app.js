@@ -64,7 +64,7 @@
     h += '<p class="note"><span class="en">Δ is a prescribed support displacement (settlement), only for restrained directions. Loads on a node are applied directly at the joint.</span></p></div></div>';
 
     /* members */
-    h += '<div class="panel"><h2><span>2 &middot; Members and member loads</span></h2><div class="pad scroll"><table class="ed"><thead><tr><th>Member</th><th>Near</th><th>Far</th><th>' + (m.symbolic && !frame ? '' : 'E (GPa)') + '</th><th>' + (m.symbolic && !frame ? 'EI factor' : 'I (10<sup>-6</sup> m<sup>4</sup>)') + '</th>' + (frame ? '<th>A (10<sup>-6</sup> m<sup>2</sup>)</th>' : '') + '<th>Member load</th><th>Values</th><th></th></tr></thead><tbody>';
+    h += '<div class="panel"><h2><span>2 &middot; Members and member loads</span></h2><div class="pad scroll"><table class="ed"><thead><tr><th>Member</th><th>Near</th><th>Far</th>' + (m.symbolic && !frame ? '' : '<th>Material</th>') + '<th>' + (m.symbolic && !frame ? '' : 'E (GPa)') + '</th><th>' + (m.symbolic && !frame ? 'EI factor' : 'I (10<sup>-6</sup> m<sup>4</sup>)') + '</th>' + (frame ? '<th>A (10<sup>-6</sup> m<sup>2</sup>)</th>' : '') + '<th>Member load</th><th>Values</th><th></th></tr></thead><tbody>';
     m.members.forEach(function (mb, i) {
       h += '<tr><td class="i">' + (i + 1) + '</td>';
       ['n1', 'n2'].forEach(function (k) {
@@ -73,6 +73,13 @@
         h += '</select></td>';
       });
       var symb = m.symbolic && !frame;
+      if (!symb) {
+        var MATS = [['Steel', 200], ['Aluminium', 70], ['Concrete', 25], ['Timber', 10]], cur = -1;
+        MATS.forEach(function (q, k) { if (+mb.E === q[1]) cur = k; });
+        h += '<td><select data-mat="' + i + '"><option value="-1"' + (cur < 0 ? ' selected' : '') + '>Custom</option>';
+        MATS.forEach(function (q, k) { h += '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + q[0] + ' (' + q[1] + ')</option>'; });
+        h += '</select></td>';
+      }
       h += '<td>' + (symb ? '' : '<input class="num" type="number" step="any" data-p="members.' + i + '.E" value="' + mb.E + '">') + '</td>';
       h += '<td><input class="num" type="number" step="any" data-p="members.' + i + '.I" value="' + mb.I + '"></td>';
       if (frame) h += '<td><input class="num" type="number" step="any" data-p="members.' + i + '.A" value="' + mb.A + '"></td>';
@@ -89,7 +96,7 @@
       h += '</td><td><button class="btn sm" data-delmem="' + i + '">Remove</button></td></tr>';
     });
     h += '</tbody></table><p style="margin:8px 0 0"><button class="btn" data-addmem="1">Add member</button></p>';
-    h += '<p class="note"><span class="en">w and P act toward -y′, which is downward for a member drawn from left to right. a is measured from the near end. Fixed-end values let you enter V1, M1 at the near end and V2, M2 at the far end directly (V up, M counter-clockwise).</span></p></div></div>';
+    h += '<p class="note"><span class="en">w and P act toward -y′, which is downward for a member drawn from left to right. a is measured from the near end. Material only fills in a typical E; concrete varies with its strength, so check the value your course uses and choose Custom to type your own. Fixed-end values let you enter V1, M1 at the near end and V2, M2 at the far end directly (V up, M counter-clockwise).</span></p></div></div>';
     h += '<div class="panel"><h2><span>Structure sketch</span></h2><div class="pad"><div id="sketch"></div></div></div>';
     $('#v-model').innerHTML = h;
     drawInto($('#sketch'), { def: false, bmd: false, codes: true });
@@ -505,12 +512,16 @@
     var t = e.target;
     if (t.id === 'mag') { state.mag = +t.value; var b = $('#big'); if (b) b.innerHTML = drawModel({ def: state.def, bmd: state.bmd, codes: state.codes }); return; }
     if (t.dataset && t.dataset.p && t.tagName === 'INPUT') {
-      var v = parseFloat(t.value); setPath(state.model, t.dataset.p, isNaN(v) ? 0 : v); touch(false);
+      var v = parseFloat(t.value); setPath(state.model, t.dataset.p, isNaN(v) ? 0 : v);
+      var em = /^members\.(\d+)\.E$/.exec(t.dataset.p);
+      if (em) { var ms = document.querySelector('select[data-mat="' + em[1] + '"]'); if (ms) { var ix = [200, 70, 25, 10].indexOf(+v); ms.value = String(ix); } }
+      touch(false);
     }
   });
   document.addEventListener('change', function (e) {
     var t = e.target;
     if (t.id === 'sym') { state.model.symbolic = t.checked; state.model.members.forEach(function (b) { if (t.checked) { b.E = 1; b.I = 1; } else { b.E = 200; b.I = 100; } }); touch(true); return; }
+    if (t.dataset.mat !== undefined) { var mv = +t.value, ME = [200, 70, 25, 10]; if (mv >= 0) { state.model.members[+t.dataset.mat].E = ME[mv]; touch(true); } return; }
     if (t.dataset.sup !== undefined) { var i = +t.dataset.sup, v = +t.value; if (v >= 0) { var n = state.model.nodes[i]; n.rest = supList()[v][1].slice(); n.settle = n.settle.map(function (s, d) { return n.rest[d] ? s : 0; }); touch(true); } return; }
     if (t.dataset.ltype !== undefined) { var mb = state.model.members[+t.dataset.ltype]; var ty = t.value; mb.load = ty === 'udl' ? { type: 'udl', w: 0 } : ty === 'tri' ? { type: 'tri', w1: 0, w2: 0 } : ty === 'point' ? { type: 'point', P: 0, a: 0 } : ty === 'fem' ? { type: 'fem', fem: [0, 0, 0, 0] } : { type: 'none' }; touch(true); return; }
     if (t.dataset.p && t.tagName === 'SELECT') { setPath(state.model, t.dataset.p, +t.value); touch(false); }
