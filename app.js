@@ -134,7 +134,7 @@
 
   function drawModel(o) {
     var m = state.model, frame = m.mode === 'frame', r = state.res;
-    var W = 780, H = frame ? 470 : 230, pad = frame ? 84 : 80, i;
+    var W = 780, H = frame ? 470 : 230, pad = frame ? (o.react ? 108 : 84) : 80, i;
     var xs = m.nodes.map(function (n) { return +n.x || 0; }), ys = m.nodes.map(function (n) { return frame ? (+n.y || 0) : 0; });
     var xmin = Math.min.apply(null, xs), xmax = Math.max.apply(null, xs), ymin = Math.min.apply(null, ys), ymax = Math.max.apply(null, ys);
     var dx = xmax - xmin, dy = ymax - ymin, span = Math.max(dx, dy, 1e-6);
@@ -143,7 +143,7 @@
     var ox = (W - dx * sc) / 2, oy = (H + dy * sc) / 2 - (frame ? 0 : 10);
     var X = function (x) { return ox + (x - xmin) * sc; }, Y = function (y) { return oy - (y - ymin) * sc; };
     var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Structure diagram">';
-    s += '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8A1C1C"/></marker></defs>';
+    s += '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8A1C1C"/></marker><marker id="ahR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F4E79"/></marker></defs>';
     /* members */
     var mem = m.members.filter(function (b) { return m.nodes[b.n1] && m.nodes[b.n2] && b.n1 !== b.n2; });
     mem.forEach(function (b) {
@@ -277,6 +277,26 @@
         s += '<path d="M' + (px + rr) + ' ' + py + ' A' + rr + ' ' + rr + ' 0 1 ' + (ccw ? 0 : 1) + ' ' + (px - rr * 0.2) + ' ' + (py + (ccw ? -1 : 1) * rr * 0.98) + '" fill="none" stroke="#8A1C1C" stroke-width="2" marker-end="url(#ah)"/><text x="' + (px + rr + 4) + '" y="' + (py - rr - 2) + '" font-size="11" style="fill:#8A1C1C">' + fmt(Math.abs(mm), 4) + ' kN.m</text>';
       }
     });
+    /* support reactions */
+    if (o.react && r && r.nodeR) {
+      var RC = '#1F4E79', RL = frame ? 46 : 54, RT = 32;
+      m.nodes.forEach(function (n, j) {
+        var px = X(n.x), py = Y(frame ? n.y : 0), nr = r.nodeR[j], fxv = null, fyv = null, mv = null;
+        if (frame) { fxv = nr[0]; fyv = nr[1]; mv = nr[2]; } else { fyv = nr[0]; mv = nr[1]; }
+        if (fyv !== null && fyv !== undefined && Math.abs(fyv) > 1e-9) {
+          var up = fyv > 0, y0 = up ? py + RT + RL : py - RT - RL, y1 = up ? py + RT : py - RT;
+          s += '<line x1="' + px + '" y1="' + y0 + '" x2="' + px + '" y2="' + y1 + '" stroke="' + RC + '" stroke-width="2.4" marker-end="url(#ahR)"/><text x="' + (px + 9) + '" y="' + (up ? y0 + 4 : y0 - 2) + '" font-size="12" font-weight="700" style="fill:' + RC + '">' + fmt(Math.abs(fyv), 4) + ' kN</text>';
+        }
+        if (fxv !== null && fxv !== undefined && Math.abs(fxv) > 1e-9) {
+          var rt = fxv > 0, x0 = rt ? px - RT - RL : px + RT + RL, x1 = rt ? px - RT : px + RT;
+          s += '<line x1="' + x0 + '" y1="' + py + '" x2="' + x1 + '" y2="' + py + '" stroke="' + RC + '" stroke-width="2.4" marker-end="url(#ahR)"/><text x="' + (rt ? x0 : x0) + '" y="' + (py - 8) + '" font-size="12" font-weight="700" text-anchor="' + (rt ? 'start' : 'end') + '" style="fill:' + RC + '">' + fmt(Math.abs(fxv), 4) + ' kN</text>';
+        }
+        if (mv !== null && mv !== undefined && Math.abs(mv) > 1e-9) {
+          var cw = mv > 0, q = 26;
+          s += '<path d="M' + (px + q) + ' ' + py + ' A' + q + ' ' + q + ' 0 1 ' + (cw ? 0 : 1) + ' ' + (px - q * 0.2) + ' ' + (py + (cw ? -1 : 1) * q * 0.98) + '" fill="none" stroke="' + RC + '" stroke-width="2.4" marker-end="url(#ahR)"/><text x="' + (px + q + 6) + '" y="' + (py + q + 12) + '" font-size="12" font-weight="700" style="fill:' + RC + '">' + fmt(Math.abs(mv), 4) + ' kN.m</text>';
+        }
+      });
+    }
     /* nodes and code numbers */
     m.nodes.forEach(function (n, j) {
       var px = X(n.x), py = Y(frame ? n.y : 0);
@@ -289,7 +309,9 @@
       }
     });
     s += '</svg>';
-    return s;
+    /* unique marker ids, because several drawings can sit in one page */
+    var uid = (drawModel.n = (drawModel.n || 0) + 1);
+    return s.replace(/(id="|url\(#)(ah2|ahR|ah)(?=["\)])/g, '$1$2_' + uid);
   }
 
   /* beam shear / moment charts */
@@ -479,6 +501,7 @@
     r.members.forEach(function (b) { var tot = b.fem4[0] + b.fem4[2]; sx += b.cy * tot; sy += -b.cx * tot; });
     var okx = Math.abs(sx) < 1e-6 * Math.max(1, Math.abs(r.R.reduce(function (a, c) { return a + Math.abs(c); }, 0))), oky = Math.abs(sy) < 1e-6 * Math.max(1, r.R.reduce(function (a, c) { return a + Math.abs(c); }, 0));
     h += '<p class="note"><b>Force equilibrium check:</b> ' + (frame ? '&Sigma;Fx = ' + fmt(sx, 3) + ' &nbsp;' : '') + '&Sigma;Fy = ' + fmt(sy, 3) + ' &nbsp;<span class="' + (okx && oky ? 'ok' : 'bad') + '">' + (okx && oky ? 'balanced' : 'not balanced') + '</span></p></div></div>';
+    h += '<div class="panel"><h2><span>Final result: support reactions</span></h2><div class="pad"><div id="rxn-s"></div><p class="note"><span class="en">Blue arrows are the support reactions, red is the applied load. Each arrow points in the direction the reaction acts on the structure. A moment arc is drawn counter-clockwise or clockwise as it acts.</span></p></div></div>';
     /* member end forces */
     h += '<div class="panel"><h2><span>Member end forces (local axes)</span></h2><div class="pad scroll"><table class="dt"><thead><tr><th>Member</th>' + (frame ? '<th>N near</th>' : '') + '<th>V near (kN)</th><th>M near (kN.m)</th>' + (frame ? '<th>N far</th>' : '') + '<th>V far (kN)</th><th>M far (kN.m)</th></tr></thead><tbody>';
     r.members.forEach(function (b, k) {
@@ -487,6 +510,7 @@
     });
     h += '</tbody></table><p class="note"><span class="en">q = k′ T D + FEM. Forces act on the member ends in local axes (V positive along +y′, M counter-clockwise positive' + (frame ? ', N positive in tension' : '') + ').</span></p></div></div>';
     el.innerHTML = h;
+    drawInto($('#rxn-s'), { react: true });
   }
 
   /* ---------- diagrams ---------- */
@@ -494,6 +518,7 @@
     var el = $('#v-diagrams'), r = state.res;
     if (!r) { el.innerHTML = '<div class="panel"><div class="pad"><span class="en">Fix the model to see the diagrams.</span></div></div>'; return; }
     var frame = r.frame, h = '';
+    h += '<div class="panel"><h2><span>Support reactions</span></h2><div class="pad"><div id="rxn-d"></div><p class="note"><span class="en">Blue is the support reactions, red is the applied load. Arrows show the direction each reaction acts on the structure.</span></p></div></div>';
     h += '<div class="panel"><h2><span>Structure, deformed shape and bending moment</span></h2><div class="pad"><div class="bar" style="margin-bottom:10px"><div class="chips"><button class="chip" data-tog="def" aria-pressed="' + state.def + '">Deformed shape</button><button class="chip" data-tog="bmd" aria-pressed="' + state.bmd + '">Bending moment</button><button class="chip" data-tog="codes" aria-pressed="' + state.codes + '">Code numbers</button><button class="chip" data-tog="anim" aria-pressed="' + !!state.anim + '">Animate</button></div><label class="range">Magnification <input type="range" id="mag" min="0.25" max="4" step="0.05" value="' + state.mag + '"></label></div><div id="big"></div>';
     h += '<p class="note"><span class="en">The deformed shape is magnified for visibility. Moment is plotted on the tension side. Red is load, black is result. Numbers in brackets are code numbers.</span></p></div></div>';
     if (!frame) {
@@ -505,6 +530,7 @@
     h += '</tbody></table>' + (state.model.symbolic && !frame ? '<p class="note"><span class="en">Values are multiples of 1/EI.</span></p>' : '') + '</div></div>';
     el.innerHTML = h;
     $('#big').innerHTML = drawModel({ def: state.def, bmd: state.bmd, codes: state.codes });
+    drawInto($('#rxn-d'), { react: true });
   }
 
   /* ---------- events ---------- */
