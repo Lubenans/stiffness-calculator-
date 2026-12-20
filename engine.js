@@ -187,14 +187,15 @@
     return pts;
   }
 
-  /* user model (E in GPa, I in 1e-6 m4, A in 1e-6 m2) -> solver model */
+  /* user model -> solver model. SI: E in GPa, I in 1e-6 m4, A in 1e-6 m2 (E I in kN.m2, E A in kN).
+     US (units 'us'): E in ksi, I in in4, A in in2, so E I / 144 is in kip.ft2 and E A is in kip. */
   function prepare(model) {
     var sym = !!model.symbolic && model.mode === 'beam';
     return {
       mode: model.mode, nodes: model.nodes,
       members: model.members.map(function (m) {
         return { n1: m.n1, n2: m.n2, load: m.load,
-                 EI: sym ? (+m.I || 1) : (+m.E || 0) * (+m.I || 0),
+                 EI: sym ? (+m.I || 1) : (+m.E || 0) * (+m.I || 0) / (model.units === 'us' ? 144 : 1),
                  EA: (+m.E || 0) * (+m.A || 0) };
       })
     };

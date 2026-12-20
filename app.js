@@ -8,6 +8,15 @@
 
   var state = { model: clone(PR.ex61.model), preset: 'custom', dirty: true, mag: 1, def: true, bmd: true, codes: true, res: null, err: null, tab: 'model' };
 
+  /* unit systems: SI (kN, m, E in GPa, I in 1e-6 m4, A in 1e-6 m2) or US customary (kip, ft, E in ksi, I in in4, A in in2) */
+  var UNITS = {
+    si: { force: 'kN', len: 'm', mom: 'kN.m', dist: 'kN/m', E: 'GPa', I: '10<sup>-6</sup> m<sup>4</sup>', A: '10<sup>-6</sup> m<sup>2</sup>', It: '10^-6 m4', At: '10^-6 m2', EI: 'kN.m2', EIh: 'kN.m&sup2;', stress: 'kN/m2',
+          mats: [['Steel', 200], ['Aluminium', 70], ['Concrete', 25], ['Timber', 10]] },
+    us: { force: 'kip', len: 'ft', mom: 'kip.ft', dist: 'kip/ft', E: 'ksi', I: 'in<sup>4</sup>', A: 'in<sup>2</sup>', It: 'in4', At: 'in2', EI: 'kip.ft2', EIh: 'kip.ft&sup2;', stress: 'kip/ft2',
+          mats: [['Steel', 29000], ['Aluminium', 10000], ['Concrete', 3600], ['Timber', 1400]] }
+  };
+  function U() { return UNITS[state.model.units === 'us' ? 'us' : 'si']; }
+
   function fmt(v, sig) {
     sig = sig || 5;
     if (v === null || v === undefined || isNaN(v)) return '-';
@@ -39,14 +48,16 @@
     h += '<div id="glance"></div>';
     h += '<div class="panel"><h2><span>Structure type</span></h2><div class="pad"><div class="bar">';
     h += '<div class="fld"><span class="lab">Analysis</span><div class="seg"><button data-mode="beam" aria-pressed="' + (!frame) + '">Continuous beam</button><button data-mode="frame" aria-pressed="' + frame + '">Plane frame</button></div></div>';
+    h += '<div class="fld"><span class="lab">Units</span><div class="seg"><button data-units="si" aria-pressed="' + (m.units !== 'us') + '">SI (kN, m)</button><button data-units="us" aria-pressed="' + (m.units === 'us') + '">US (kip, ft)</button></div></div>';
     if (!frame) h += '<label class="chk"><input type="checkbox" id="sym"' + (m.symbolic ? ' checked' : '') + '> EI as a symbol (EI = 1 unit)</label>';
     h += '</div>';
-    h += '<p class="note"><span class="en">Sign convention: x to the right, y up, counter-clockwise rotation positive. Loads are positive along the positive axes. A downward load is negative.</span></p></div></div>';
+    h += '<p class="note"><span class="en">Sign convention: x to the right, y up, counter-clockwise rotation positive. Loads are positive along the positive axes. A downward load is negative.</span></p>';
+    h += '<p class="note"><span class="en">' + (m.units === 'us' ? 'US units: lengths in ft, forces in kip, E in ksi, I in in<sup>4</sup>, A in in<sup>2</sup>. The solver uses EI = E I / 144 (kip.ft<sup>2</sup>) and EA = E A (kip).' : 'SI units: lengths in m, forces in kN, E in GPa, I in 10<sup>-6</sup> m<sup>4</sup>, A in 10<sup>-6</sup> m<sup>2</sup>.') + ' Switching units only changes the labels. Numbers you already typed are not converted.</span></p></div></div>';
 
     /* nodes */
-    h += '<div class="panel"><h2><span>1 &middot; Nodes and supports</span></h2><div class="pad scroll"><table class="ed"><thead><tr><th>Node</th><th>x (m)</th>' + (frame ? '<th>y (m)</th>' : '') + '<th>Support</th>';
-    names.forEach(function (n) { h += '<th>Δ' + n + ' (' + (n === 'θ' ? 'rad' : 'm') + ')</th>'; });
-    names.forEach(function (n, i) { h += '<th>' + (frame ? ['Px (kN)', 'Py (kN)', 'M (kN.m)'][i] : ['Py (kN)', 'M (kN.m)'][i]) + '</th>'; });
+    h += '<div class="panel"><h2><span>1 &middot; Nodes and supports</span></h2><div class="pad scroll"><table class="ed"><thead><tr><th>Node</th><th>x (' + U().len + ')</th>' + (frame ? '<th>y (' + U().len + ')</th>' : '') + '<th>Support</th>';
+    names.forEach(function (n) { h += '<th>Δ' + n + ' (' + (n === 'θ' ? 'rad' : U().len) + ')</th>'; });
+    names.forEach(function (n, i) { var u = U(); h += '<th>' + (frame ? ['Px (' + u.force + ')', 'Py (' + u.force + ')', 'M (' + u.mom + ')'][i] : ['Py (' + u.force + ')', 'M (' + u.mom + ')'][i]) + '</th>'; });
     h += '<th></th></tr></thead><tbody>';
     m.nodes.forEach(function (nd0, i) {
       h += '<tr><td class="i">' + (i + 1) + '</td><td><input class="num" type="number" step="any" data-p="nodes.' + i + '.x" value="' + nd0.x + '"></td>';
@@ -64,7 +75,7 @@
     h += '<p class="note"><span class="en">Δ is a prescribed support displacement (settlement), only for restrained directions. Loads on a node are applied directly at the joint.</span></p></div></div>';
 
     /* members */
-    h += '<div class="panel"><h2><span>2 &middot; Members and member loads</span></h2><div class="pad scroll"><table class="ed"><thead><tr><th>Member</th><th>Near</th><th>Far</th>' + (m.symbolic && !frame ? '' : '<th>Material</th>') + '<th>' + (m.symbolic && !frame ? '' : 'E (GPa)') + '</th><th>' + (m.symbolic && !frame ? 'EI factor' : 'I (10<sup>-6</sup> m<sup>4</sup>)') + '</th>' + (frame ? '<th>A (10<sup>-6</sup> m<sup>2</sup>)</th>' : '') + '<th>Member load</th><th>Values</th><th></th></tr></thead><tbody>';
+    h += '<div class="panel"><h2><span>2 &middot; Members and member loads</span></h2><div class="pad scroll"><table class="ed"><thead><tr><th>Member</th><th>Near</th><th>Far</th>' + (m.symbolic && !frame ? '' : '<th>Material</th>') + '<th>' + (m.symbolic && !frame ? '' : 'E (' + U().E + ')') + '</th><th>' + (m.symbolic && !frame ? 'EI factor' : 'I (' + U().I + ')') + '</th>' + (frame ? '<th>A (' + U().A + ')</th>' : '') + '<th>Member load</th><th>Values</th><th></th></tr></thead><tbody>';
     m.members.forEach(function (mb, i) {
       h += '<tr><td class="i">' + (i + 1) + '</td>';
       ['n1', 'n2'].forEach(function (k) {
@@ -74,7 +85,7 @@
       });
       var symb = m.symbolic && !frame;
       if (!symb) {
-        var MATS = [['Steel', 200], ['Aluminium', 70], ['Concrete', 25], ['Timber', 10]], cur = -1;
+        var MATS = U().mats, cur = -1;
         MATS.forEach(function (q, k) { if (+mb.E === q[1]) cur = k; });
         h += '<td><select data-mat="' + i + '"><option value="-1"' + (cur < 0 ? ' selected' : '') + '>Custom</option>';
         MATS.forEach(function (q, k) { h += '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + q[0] + ' (' + q[1] + ')</option>'; });
@@ -85,13 +96,13 @@
       if (frame) h += '<td><input class="num" type="number" step="any" data-p="members.' + i + '.A" value="' + mb.A + '"></td>';
       var lt = mb.load.type;
       h += '<td><select data-ltype="' + i + '"><option value="none"' + (lt === 'none' ? ' selected' : '') + '>None</option><option value="udl"' + (lt === 'udl' ? ' selected' : '') + '>Uniform (w)</option><option value="tri"' + (lt === 'tri' ? ' selected' : '') + '>Triangular or trapezoidal (w1 to w2)</option><option value="moment"' + (lt === 'moment' ? ' selected' : '') + '>Point moment (M at a)</option><option value="point"' + (lt === 'point' ? ' selected' : '') + '>Point load (P at a)</option><option value="fem"' + (lt === 'fem' ? ' selected' : '') + '>Fixed-end values</option></select></td><td>';
-      if (lt === 'udl') h += '<div class="bar" style="gap:6px"><span class="lab">w kN/m</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.w" value="' + (mb.load.w || 0) + '"></div>';
-      else if (lt === 'tri') h += '<div class="bar" style="gap:6px"><span class="lab">w1 kN/m (near)</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.w1" value="' + (mb.load.w1 || 0) + '"><span class="lab">w2 kN/m (far)</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.w2" value="' + (mb.load.w2 || 0) + '"></div>';
-      else if (lt === 'moment') h += '<div class="bar" style="gap:6px"><span class="lab">M kN.m (ccw +)</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.M" value="' + (mb.load.M || 0) + '"><span class="lab">a m</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.a" value="' + (mb.load.a || 0) + '"></div>';
-      else if (lt === 'point') h += '<div class="bar" style="gap:6px"><span class="lab">P kN</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.P" value="' + (mb.load.P || 0) + '"><span class="lab">a m</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.a" value="' + (mb.load.a || 0) + '"></div>';
+      if (lt === 'udl') h += '<div class="bar" style="gap:6px"><span class="lab">w ' + U().dist + '</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.w" value="' + (mb.load.w || 0) + '"></div>';
+      else if (lt === 'tri') h += '<div class="bar" style="gap:6px"><span class="lab">w1 ' + U().dist + ' (near)</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.w1" value="' + (mb.load.w1 || 0) + '"><span class="lab">w2 ' + U().dist + ' (far)</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.w2" value="' + (mb.load.w2 || 0) + '"></div>';
+      else if (lt === 'moment') h += '<div class="bar" style="gap:6px"><span class="lab">M ' + U().mom + ' (ccw +)</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.M" value="' + (mb.load.M || 0) + '"><span class="lab">a ' + U().len + '</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.a" value="' + (mb.load.a || 0) + '"></div>';
+      else if (lt === 'point') h += '<div class="bar" style="gap:6px"><span class="lab">P ' + U().force + '</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.P" value="' + (mb.load.P || 0) + '"><span class="lab">a ' + U().len + '</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.a" value="' + (mb.load.a || 0) + '"></div>';
       else if (lt === 'fem') {
         h += '<div class="bar" style="gap:6px">';
-        ['V1 kN', 'M1 kN.m', 'V2 kN', 'M2 kN.m'].forEach(function (l, k) { h += '<span class="lab">' + l + '</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.fem.' + k + '" value="' + ((mb.load.fem || [0, 0, 0, 0])[k]) + '">'; });
+        ['V1 ' + U().force, 'M1 ' + U().mom, 'V2 ' + U().force, 'M2 ' + U().mom].forEach(function (l, k) { h += '<span class="lab">' + l + '</span><input class="num" type="number" step="any" data-p="members.' + i + '.load.fem.' + k + '" value="' + ((mb.load.fem || [0, 0, 0, 0])[k]) + '">'; });
         h += '</div>';
       } else h += '<span class="sub">-</span>';
       h += '</td><td><button class="btn sm" data-delmem="' + i + '">Remove</button></td></tr>';
@@ -119,6 +130,7 @@
   var timer = null;
   function refresh(full) {
     compute();
+    var uel = $('#units'); if (uel) uel.textContent = U().force + ', ' + U().len + ', rad';
     if (full) buildEditor(); else { drawInto($('#sketch'), { def: false, bmd: false, codes: true }); updateGlance(); }
     clearTimeout(timer);
     timer = setTimeout(renderOthers, 60);
@@ -244,7 +256,7 @@
           var f = a / cnt, bx = x1 + (x2 - x1) * f, by = y1 + (y2 - y1) * f;
           s += '<line x1="' + (bx + nx * sg * hgt) + '" y1="' + (by + ny * sg * hgt) + '" x2="' + (bx + nx * sg * 5) + '" y2="' + (by + ny * sg * 5) + '" stroke="#8A1C1C" stroke-width="1.4" marker-end="url(#ah)"/>';
         }
-        s += '<text x="' + ((x1 + x2) / 2 + nx * sg * (hgt + 12)) + '" y="' + ((y1 + y2) / 2 + ny * sg * (hgt + 12) + 4) + '" font-size="11" text-anchor="middle" style="fill:#8A1C1C">w = ' + fmt(Math.abs(ld.w), 4) + ' kN/m</text>';
+        s += '<text x="' + ((x1 + x2) / 2 + nx * sg * (hgt + 12)) + '" y="' + ((y1 + y2) / 2 + ny * sg * (hgt + 12) + 4) + '" font-size="11" text-anchor="middle" style="fill:#8A1C1C">w = ' + fmt(Math.abs(ld.w), 4) + ' ' + U().dist + '</text>';
       } else if (ld.type === 'tri' && (+ld.w1 || +ld.w2)) {
         var t1 = +ld.w1 || 0, t2 = +ld.w2 || 0, mx = Math.max(Math.abs(t1), Math.abs(t2)), sgt = (Math.abs(t1) >= Math.abs(t2) ? t1 : t2) > 0 ? 1 : -1, cn = Math.max(3, Math.round(L / 34)), hh = 34;
         var h1 = 5 + (hh - 5) * Math.abs(t1) / mx, h2 = 5 + (hh - 5) * Math.abs(t2) / mx;
@@ -254,14 +266,14 @@
           var f3 = a2 / cn, hx = h1 + (h2 - h1) * f3, bx3 = x1 + (x2 - x1) * f3, by3 = y1 + (y2 - y1) * f3;
           if (hx > 6) s += '<line x1="' + (bx3 + nx * sgt * hx) + '" y1="' + (by3 + ny * sgt * hx) + '" x2="' + (bx3 + nx * sgt * 5) + '" y2="' + (by3 + ny * sgt * 5) + '" stroke="#8A1C1C" stroke-width="1.4" marker-end="url(#ah)"/>';
         }
-        s += '<text x="' + ((x1 + x2) / 2 + nx * sgt * (hh + 12)) + '" y="' + ((y1 + y2) / 2 + ny * sgt * (hh + 12) + 4) + '" font-size="11" text-anchor="middle" style="fill:#8A1C1C">' + fmt(Math.abs(t1), 4) + ' to ' + fmt(Math.abs(t2), 4) + ' kN/m</text>';
+        s += '<text x="' + ((x1 + x2) / 2 + nx * sgt * (hh + 12)) + '" y="' + ((y1 + y2) / 2 + ny * sgt * (hh + 12) + 4) + '" font-size="11" text-anchor="middle" style="fill:#8A1C1C">' + fmt(Math.abs(t1), 4) + ' to ' + fmt(Math.abs(t2), 4) + ' ' + U().dist + '</text>';
       } else if (ld.type === 'moment' && +ld.M) {
         var f4 = Math.min(1, Math.max(0, (+ld.a || 0) / Lw)), bx4 = x1 + (x2 - x1) * f4, by4 = y1 + (y2 - y1) * f4, ccw = ld.M > 0, rr2 = 17;
-        s += '<path d="M' + (bx4 + rr2) + ' ' + by4 + ' A' + rr2 + ' ' + rr2 + ' 0 1 ' + (ccw ? 0 : 1) + ' ' + (bx4 - rr2 * 0.2) + ' ' + (by4 + (ccw ? -1 : 1) * rr2 * 0.98) + '" fill="none" stroke="#8A1C1C" stroke-width="2" marker-end="url(#ah)"/><text x="' + (bx4 + rr2 + 8) + '" y="' + (by4 - rr2 - 8) + '" font-size="11" style="fill:#8A1C1C">' + fmt(Math.abs(ld.M), 4) + ' kN.m</text>';
+        s += '<path d="M' + (bx4 + rr2) + ' ' + by4 + ' A' + rr2 + ' ' + rr2 + ' 0 1 ' + (ccw ? 0 : 1) + ' ' + (bx4 - rr2 * 0.2) + ' ' + (by4 + (ccw ? -1 : 1) * rr2 * 0.98) + '" fill="none" stroke="#8A1C1C" stroke-width="2" marker-end="url(#ah)"/><text x="' + (bx4 + rr2 + 8) + '" y="' + (by4 - rr2 - 8) + '" font-size="11" style="fill:#8A1C1C">' + fmt(Math.abs(ld.M), 4) + ' ' + U().mom + '</text>';
       } else if (ld.type === 'point' && +ld.P) {
         var f2 = Math.min(1, Math.max(0, (+ld.a || 0) / Lw)), bx2 = x1 + (x2 - x1) * f2, by2 = y1 + (y2 - y1) * f2, sg2 = ld.P > 0 ? 1 : -1;
         s += '<line x1="' + (bx2 + nx * sg2 * 44) + '" y1="' + (by2 + ny * sg2 * 44) + '" x2="' + (bx2 + nx * sg2 * 5) + '" y2="' + (by2 + ny * sg2 * 5) + '" stroke="#8A1C1C" stroke-width="2" marker-end="url(#ah)"/>';
-        s += '<text x="' + (bx2 + nx * sg2 * 56) + '" y="' + (by2 + ny * sg2 * 56 + 4) + '" font-size="11" text-anchor="middle" style="fill:#8A1C1C">P = ' + fmt(Math.abs(ld.P), 4) + ' kN</text>';
+        s += '<text x="' + (bx2 + nx * sg2 * 56) + '" y="' + (by2 + ny * sg2 * 56 + 4) + '" font-size="11" text-anchor="middle" style="fill:#8A1C1C">P = ' + fmt(Math.abs(ld.P), 4) + ' ' + U().force + '</text>';
       } else if (ld.type === 'fem') {
         s += '<text x="' + ((x1 + x2) / 2 + nx * 24) + '" y="' + ((y1 + y2) / 2 + ny * 24) + '" font-size="10.5" text-anchor="middle" style="fill:#8A1C1C">fixed-end values</text>';
       }
@@ -270,11 +282,11 @@
     m.nodes.forEach(function (n) {
       var px = X(n.x), py = Y(frame ? n.y : 0), ld = n.load, L = 46;
       var fx = frame ? ld[0] : 0, fy = frame ? ld[1] : ld[0], mm = frame ? ld[2] : ld[1];
-      if (+fx) { var sg = fx > 0 ? 1 : -1; s += '<line x1="' + (px - sg * L) + '" y1="' + py + '" x2="' + (px - sg * 4) + '" y2="' + py + '" stroke="#8A1C1C" stroke-width="2" marker-end="url(#ah)"/><text x="' + (px - sg * (L + 4)) + '" y="' + (py - 7) + '" font-size="11" text-anchor="' + (sg > 0 ? 'end' : 'start') + '" style="fill:#8A1C1C">' + fmt(Math.abs(fx), 4) + ' kN</text>'; }
-      if (+fy) { var sy = fy > 0 ? 1 : -1; s += '<line x1="' + px + '" y1="' + (py + sy * L) + '" x2="' + px + '" y2="' + (py + sy * 4) + '" stroke="#8A1C1C" stroke-width="2" marker-end="url(#ah)"/><text x="' + (px + 8) + '" y="' + (py + sy * (L - 6)) + '" font-size="11" style="fill:#8A1C1C">' + fmt(Math.abs(fy), 4) + ' kN</text>'; }
+      if (+fx) { var sg = fx > 0 ? 1 : -1; s += '<line x1="' + (px - sg * L) + '" y1="' + py + '" x2="' + (px - sg * 4) + '" y2="' + py + '" stroke="#8A1C1C" stroke-width="2" marker-end="url(#ah)"/><text x="' + (px - sg * (L + 4)) + '" y="' + (py - 7) + '" font-size="11" text-anchor="' + (sg > 0 ? 'end' : 'start') + '" style="fill:#8A1C1C">' + fmt(Math.abs(fx), 4) + ' ' + U().force + '</text>'; }
+      if (+fy) { var sy = fy > 0 ? 1 : -1; s += '<line x1="' + px + '" y1="' + (py + sy * L) + '" x2="' + px + '" y2="' + (py + sy * 4) + '" stroke="#8A1C1C" stroke-width="2" marker-end="url(#ah)"/><text x="' + (px + 8) + '" y="' + (py + sy * (L - 6)) + '" font-size="11" style="fill:#8A1C1C">' + fmt(Math.abs(fy), 4) + ' ' + U().force + '</text>'; }
       if (+mm) {
         var ccw = mm > 0, rr = 17;
-        s += '<path d="M' + (px + rr) + ' ' + py + ' A' + rr + ' ' + rr + ' 0 1 ' + (ccw ? 0 : 1) + ' ' + (px - rr * 0.2) + ' ' + (py + (ccw ? -1 : 1) * rr * 0.98) + '" fill="none" stroke="#8A1C1C" stroke-width="2" marker-end="url(#ah)"/><text x="' + (px + rr + 4) + '" y="' + (py - rr - 2) + '" font-size="11" style="fill:#8A1C1C">' + fmt(Math.abs(mm), 4) + ' kN.m</text>';
+        s += '<path d="M' + (px + rr) + ' ' + py + ' A' + rr + ' ' + rr + ' 0 1 ' + (ccw ? 0 : 1) + ' ' + (px - rr * 0.2) + ' ' + (py + (ccw ? -1 : 1) * rr * 0.98) + '" fill="none" stroke="#8A1C1C" stroke-width="2" marker-end="url(#ah)"/><text x="' + (px + rr + 4) + '" y="' + (py - rr - 2) + '" font-size="11" style="fill:#8A1C1C">' + fmt(Math.abs(mm), 4) + ' ' + U().mom + '</text>';
       }
     });
     /* support reactions */
@@ -286,15 +298,15 @@
         var hasM = mv !== null && mv !== undefined && Math.abs(mv) > 1e-9, RT = hasM ? 44 : 32, RL = hasM ? (frame ? 40 : 38) : (frame ? 46 : 54), flip = px > W - 110;
         if (fyv !== null && fyv !== undefined && Math.abs(fyv) > 1e-9) {
           var up = fyv > 0, y0 = up ? py + RT + RL : py - RT - RL, y1 = up ? py + RT : py - RT;
-          s += '<line x1="' + px + '" y1="' + y0 + '" x2="' + px + '" y2="' + y1 + '" stroke="' + RC + '" stroke-width="2.4" marker-end="url(#ahR)"/><text x="' + (flip ? px - 9 : px + 9) + '" y="' + (up ? y0 + 4 : y0 - 2) + '" font-size="12" font-weight="700" text-anchor="' + (flip ? 'end' : 'start') + '" style="fill:' + RC + '">' + fmt(Math.abs(fyv), 4) + ' kN</text>';
+          s += '<line x1="' + px + '" y1="' + y0 + '" x2="' + px + '" y2="' + y1 + '" stroke="' + RC + '" stroke-width="2.4" marker-end="url(#ahR)"/><text x="' + (flip ? px - 9 : px + 9) + '" y="' + (up ? y0 + 4 : y0 - 2) + '" font-size="12" font-weight="700" text-anchor="' + (flip ? 'end' : 'start') + '" style="fill:' + RC + '">' + fmt(Math.abs(fyv), 4) + ' ' + U().force + '</text>';
         }
         if (fxv !== null && fxv !== undefined && Math.abs(fxv) > 1e-9) {
           var rt = fxv > 0, x0 = rt ? px - RT - RL : px + RT + RL, x1 = rt ? px - RT : px + RT;
-          s += '<line x1="' + x0 + '" y1="' + py + '" x2="' + x1 + '" y2="' + py + '" stroke="' + RC + '" stroke-width="2.4" marker-end="url(#ahR)"/><text x="' + (rt ? x0 : x0) + '" y="' + (py - 8) + '" font-size="12" font-weight="700" text-anchor="' + (rt ? 'start' : 'end') + '" style="fill:' + RC + '">' + fmt(Math.abs(fxv), 4) + ' kN</text>';
+          s += '<line x1="' + x0 + '" y1="' + py + '" x2="' + x1 + '" y2="' + py + '" stroke="' + RC + '" stroke-width="2.4" marker-end="url(#ahR)"/><text x="' + (rt ? x0 : x0) + '" y="' + (py - 8) + '" font-size="12" font-weight="700" text-anchor="' + (rt ? 'start' : 'end') + '" style="fill:' + RC + '">' + fmt(Math.abs(fxv), 4) + ' ' + U().force + '</text>';
         }
         if (mv !== null && mv !== undefined && Math.abs(mv) > 1e-9) {
           var cw = mv > 0, q = 26;
-          s += '<path d="M' + (px + q) + ' ' + py + ' A' + q + ' ' + q + ' 0 1 ' + (cw ? 0 : 1) + ' ' + (px - q * 0.2) + ' ' + (py + (cw ? -1 : 1) * q * 0.98) + '" fill="none" stroke="' + RC + '" stroke-width="2.4" marker-end="url(#ahR)"/><text x="' + (flip ? px - q - 6 : px + q + 6) + '" y="' + (py + q + 12) + '" font-size="12" font-weight="700" text-anchor="' + (flip ? 'end' : 'start') + '" style="fill:' + RC + '">' + fmt(Math.abs(mv), 4) + ' kN.m</text>';
+          s += '<path d="M' + (px + q) + ' ' + py + ' A' + q + ' ' + q + ' 0 1 ' + (cw ? 0 : 1) + ' ' + (px - q * 0.2) + ' ' + (py + (cw ? -1 : 1) * q * 0.98) + '" fill="none" stroke="' + RC + '" stroke-width="2.4" marker-end="url(#ahR)"/><text x="' + (flip ? px - q - 6 : px + q + 6) + '" y="' + (py + q + 12) + '" font-size="12" font-weight="700" text-anchor="' + (flip ? 'end' : 'start') + '" style="fill:' + RC + '">' + fmt(Math.abs(mv), 4) + ' ' + U().mom + '</text>';
         }
       });
     }
@@ -346,7 +358,7 @@
         s += '<text x="' + (X(pt.x) + dxl) + '" y="' + (Y(pt.y) + (above ? -5 : 13)) + '" font-size="10.5" text-anchor="' + (j === 0 ? 'start' : (j === 1 ? 'end' : 'middle')) + '" style="fill:#191919">' + fmt(pt.y, 4) + '</text>';
       });
     });
-    s += '<text x="8" y="14" font-size="10.5" style="fill:#555555">' + (kind === 'V' ? 'V (kN)' : 'M (kN.m), drawn on the tension side') + '</text></svg>';
+    s += '<text x="8" y="14" font-size="10.5" style="fill:#555555">' + (kind === 'V' ? 'V (' + U().force + ')' : 'M (' + U().mom + '), drawn on the tension side') + '</text></svg>';
     return s;
   }
 
@@ -358,11 +370,11 @@
     var rn = r.frame ? ['Rx', 'Ry', 'M'] : ['Ry', 'M'], sym = state.model.symbolic && !r.frame, t = '';
     r.R.forEach(function (v, k) {
       var l = r.label[r.nu + k + 1], mom = l.dof === (r.frame ? 2 : 1);
-      t += '<tr><td>' + rn[l.dof] + ' at node ' + (l.node + 1) + '</td><td>' + fmt(v, 5) + ' ' + (mom ? 'kN.m' : 'kN') + '</td></tr>';
+      t += '<tr><td>' + rn[l.dof] + ' at node ' + (l.node + 1) + '</td><td>' + fmt(v, 5) + ' ' + (mom ? U().mom : U().force) + '</td></tr>';
     });
     var mM = 0, mV = 0, dm = 0;
     r.members.forEach(function (b) { EN.diagram(b, 30).forEach(function (p) { mM = Math.max(mM, Math.abs(p.M)); mV = Math.max(mV, Math.abs(p.V)); dm = Math.max(dm, Math.hypot(p.u, p.v)); }); });
-    t += '<tr><td>Max |M| in members</td><td>' + fmt(mM, 5) + ' kN.m</td></tr><tr><td>Max |V| in members</td><td>' + fmt(mV, 5) + ' kN</td></tr><tr><td>Max displacement</td><td>' + fmt(dm, 4) + (sym ? ' (x 1/EI)' : ' m') + '</td></tr>';
+    t += '<tr><td>Max |M| in members</td><td>' + fmt(mM, 5) + ' ' + U().mom + '</td></tr><tr><td>Max |V| in members</td><td>' + fmt(mV, 5) + ' ' + U().force + '</td></tr><tr><td>Max displacement</td><td>' + fmt(dm, 4) + (sym ? ' (x 1/EI)' : ' ' + U().len) + '</td></tr>';
     el.innerHTML = '<div class="panel"><h2>Results</h2><div class="pad"><table class="rtab"><tbody>' + t + '</tbody></table></div></div>';
   }
   function kHTML(r, codes) {
@@ -397,7 +409,7 @@
   function toPlain() {
     var r = state.res, m = state.model, nm = dofNames(), L = [], sym = m.symbolic && !r.frame;
     L.push('STIFFNESS METHOD SOLUTION (' + (r.frame ? 'plane frame' : 'continuous beam') + ')');
-    L.push('Sign convention: x right, y up, counter-clockwise positive. Units: kN, m, rad.' + (sym ? ' EI is kept as a symbol (EI = 1 unit).' : ''));
+    L.push('Sign convention: x right, y up, counter-clockwise positive. Units: ' + U().force + ', ' + U().len + ', rad.' + (sym ? ' EI is kept as a symbol (EI = 1 unit).' : ''));
     L.push(''); L.push('STEP 1: CODE NUMBERS (lowest numbers are the unknown displacements)');
     m.nodes.forEach(function (n, k) { L.push('Node ' + (k + 1) + ': ' + r.code[k].map(function (c, d) { return nm[d] + ' = ' + c + (n.rest[d] ? ' (known)' : ' (unknown)'); }).join(', ')); });
     L.push(''); L.push('STEP 2: MEMBER CONSTANTS');
@@ -451,7 +463,7 @@
     });
     h += '</tbody></table><p class="note"><span class="en">The lowest code numbers (1 to ' + r.nu + ') go to the unknown displacements. The highest numbers (' + (r.nu + 1) + ' to ' + r.n + ') go to the restrained, known displacements.</span></p></div></div>';
     /* step 2 */
-    h += '<div class="panel"><h2><span><span class="n">Step 2</span> Member constants</span></h2><div class="pad scroll"><table class="dt"><thead><tr><th>Member</th><th>L (m)</th><th>EI' + (sym ? ' (unit)' : ' (kN.m2)') + '</th>' + (frame ? '<th>AE/L (kN/m)</th>' : '') + '<th>12EI/L3</th><th>6EI/L2</th><th>4EI/L</th><th>2EI/L</th></tr></thead><tbody>';
+    h += '<div class="panel"><h2><span><span class="n">Step 2</span> Member constants</span></h2><div class="pad scroll"><table class="dt"><thead><tr><th>Member</th><th>L (' + U().len + ')</th><th>EI' + (sym ? ' (unit)' : ' (' + U().EIh + ')') + '</th>' + (frame ? '<th>AE/L (' + U().dist + ')</th>' : '') + '<th>12EI/L3</th><th>6EI/L2</th><th>4EI/L</th><th>2EI/L</th></tr></thead><tbody>';
     r.members.forEach(function (b, k) {
       h += '<tr><td>' + (k + 1) + '</td><td>' + fmt(b.L) + '</td><td>' + fmt(b.EI) + '</td>' + (frame ? '<td>' + fmt(b.EA / b.L) + '</td>' : '') + '<td>' + fmt(12 * b.EI / Math.pow(b.L, 3)) + '</td><td>' + fmt(6 * b.EI / (b.L * b.L)) + '</td><td>' + fmt(4 * b.EI / b.L) + '</td><td>' + fmt(2 * b.EI / b.L) + '</td></tr>';
     });
@@ -486,12 +498,12 @@
     /* step 7 */
     h += '<div class="panel"><h2><span><span class="n">Step 7</span> Partition and solve for the unknown displacements</span></h2><div class="pad scroll"><div class="eq">Qk = K<sub>11</sub> Du + K<sub>12</sub> Dk &nbsp;&rarr;&nbsp; Du = K<sub>11</sub><sup>-1</sup> (Qk - K<sub>12</sub> Dk)</div>';
     h += '<div class="lab">K11 (' + r.nu + ' x ' + r.nu + ')</div>' + mxHTML(r.K11, codes.slice(0, r.nu), codes.slice(0, r.nu), {}) + '<table class="dt" style="max-width:520px"><thead><tr><th>Unknown</th><th class="l">DOF</th><th>Value' + (sym ? ' (x 1/EI)' : '') + '</th></tr></thead><tbody>';
-    r.Du.forEach(function (v, k) { h += '<tr><td>D' + (k + 1) + '</td><td class="l">' + dofLabel(r, k + 1) + '</td><td><b>' + fmt(v) + '</b> ' + (r.label[k + 1].dof === (frame ? 2 : 1) ? (sym ? '' : 'rad') : (sym ? '' : 'm')) + '</td></tr>'; });
+    r.Du.forEach(function (v, k) { h += '<tr><td>D' + (k + 1) + '</td><td class="l">' + dofLabel(r, k + 1) + '</td><td><b>' + fmt(v) + '</b> ' + (r.label[k + 1].dof === (frame ? 2 : 1) ? (sym ? '' : 'rad') : (sym ? '' : U().len)) + '</td></tr>'; });
     h += '</tbody></table></div></div>';
     /* step 8 + 9 */
     h += '<div class="panel"><h2><span><span class="n">Step 8 and 9</span> Support reactions Qu = K21 Du + K22 Dk, then add the original FEM</span></h2><div class="pad scroll"><table class="dt"><thead><tr><th>Code</th><th class="l">Reaction at</th><th>K21 Du + K22 Dk</th><th>+ original FEM</th><th>Final reaction</th></tr></thead><tbody>';
     r.Qu.forEach(function (v, k) {
-      var c = r.nu + k + 1, unitR = (r.label[c].dof === (frame ? 2 : 1)) ? 'kN.m' : 'kN';
+      var c = r.nu + k + 1, unitR = (r.label[c].dof === (frame ? 2 : 1)) ? U().mom : U().force;
       h += '<tr><td>' + c + '</td><td class="l">' + dofLabel(r, c) + '</td><td>' + fmt(v) + '</td><td>' + fmt(r.Qfu[k]) + '</td><td><b>' + fmt(r.R[k]) + '</b> ' + unitR + '</td></tr>';
     });
     h += '</tbody></table>';
@@ -504,7 +516,7 @@
     h += '<p class="note"><b>Force equilibrium check:</b> ' + (frame ? '&Sigma;Fx = ' + fmt(sx, 3) + ' &nbsp;' : '') + '&Sigma;Fy = ' + fmt(sy, 3) + ' &nbsp;<span class="' + (okx && oky ? 'ok' : 'bad') + '">' + (okx && oky ? 'balanced' : 'not balanced') + '</span></p></div></div>';
     h += '<div class="panel"><h2><span>Final result: support reactions</span></h2><div class="pad"><div id="rxn-s"></div><p class="note"><span class="en">Blue arrows are the support reactions, red is the applied load. Each arrow points in the direction the reaction acts on the structure. A moment arc is drawn counter-clockwise or clockwise as it acts.</span></p></div></div>';
     /* member end forces */
-    h += '<div class="panel"><h2><span>Member end forces (local axes)</span></h2><div class="pad scroll"><table class="dt"><thead><tr><th>Member</th>' + (frame ? '<th>N near</th>' : '') + '<th>V near (kN)</th><th>M near (kN.m)</th>' + (frame ? '<th>N far</th>' : '') + '<th>V far (kN)</th><th>M far (kN.m)</th></tr></thead><tbody>';
+    h += '<div class="panel"><h2><span>Member end forces (local axes)</span></h2><div class="pad scroll"><table class="dt"><thead><tr><th>Member</th>' + (frame ? '<th>N near</th>' : '') + '<th>V near (' + U().force + ')</th><th>M near (' + U().mom + ')</th>' + (frame ? '<th>N far</th>' : '') + '<th>V far (' + U().force + ')</th><th>M far (' + U().mom + ')</th></tr></thead><tbody>';
     r.members.forEach(function (b, k) {
       var e = b.ends;
       h += '<tr><td>' + (k + 1) + '</td>' + (frame ? '<td>' + fmt(e.N1) + '</td>' : '') + '<td>' + fmt(e.V1) + '</td><td>' + fmt(e.M1) + '</td>' + (frame ? '<td>' + fmt(e.N2) + '</td>' : '') + '<td>' + fmt(e.V2) + '</td><td>' + fmt(e.M2) + '</td></tr>';
@@ -526,7 +538,7 @@
       h += '<div class="panel"><h2><span>Shear force diagram</span></h2><div class="pad">' + beamChart('V') + '</div></div>';
       h += '<div class="panel"><h2><span>Bending moment diagram</span></h2><div class="pad">' + beamChart('M') + '</div></div>';
     }
-    h += '<div class="panel"><h2><span>Displacements at the nodes</span></h2><div class="pad scroll"><table class="dt"><thead><tr><th>Node</th>' + dofNames().map(function (n) { return '<th>' + n + (n === 'θ' ? ' (rad)' : ' (m)') + '</th>'; }).join('') + '</tr></thead><tbody>';
+    h += '<div class="panel"><h2><span>Displacements at the nodes</span></h2><div class="pad scroll"><table class="dt"><thead><tr><th>Node</th>' + dofNames().map(function (n) { return '<th>' + n + (n === 'θ' ? ' (rad)' : ' (' + U().len + ')') + '</th>'; }).join('') + '</tr></thead><tbody>';
     state.model.nodes.forEach(function (n, k) { h += '<tr><td>' + (k + 1) + '</td>' + r.nodeD[k].map(function (v) { return '<td>' + fmt(v) + '</td>'; }).join('') + '</tr>'; });
     h += '</tbody></table>' + (state.model.symbolic && !frame ? '<p class="note"><span class="en">Values are multiples of 1/EI.</span></p>' : '') + '</div></div>';
     el.innerHTML = h;
@@ -537,6 +549,18 @@
   /* ---------- events ---------- */
   function setPath(obj, path, val) { var k = path.split('.'); for (var i = 0; i < k.length - 1; i++) obj = obj[k[i]]; obj[k[k.length - 1]] = val; }
   function loadPreset(k) { state.model = clone(PR[k].model); state.preset = k; state.dirty = false; refresh(true); }
+  /* round US starting values for the default frame (20 ft members, 20 kip load) */
+  function usFrameDefaults(mod) {
+    mod.nodes[1].x = 20; mod.nodes[2].x = 20; mod.nodes[2].y = -20;
+    mod.nodes[1].load = [20, 0, 0];
+    mod.members.forEach(function (b) { b.E = 29000; b.I = 1000; b.A = 20; });
+  }
+  function setUnits(u) {
+    var m = state.model; if ((m.units === 'us' ? 'us' : 'si') === u) return;
+    var from = UNITS[m.units === 'us' ? 'us' : 'si'].mats, to = UNITS[u].mats;
+    m.members.forEach(function (b) { from.forEach(function (q, k) { if (+b.E === q[1]) b.E = to[k][1]; }); });
+    m.units = u; state.dirty = true; refresh(true);
+  }
   function touch(full) { state.dirty = true; refresh(full); }
 
   document.addEventListener('input', function (e) {
@@ -545,14 +569,14 @@
     if (t.dataset && t.dataset.p && t.tagName === 'INPUT') {
       var v = parseFloat(t.value); setPath(state.model, t.dataset.p, isNaN(v) ? 0 : v);
       var em = /^members\.(\d+)\.E$/.exec(t.dataset.p);
-      if (em) { var ms = document.querySelector('select[data-mat="' + em[1] + '"]'); if (ms) { var ix = [200, 70, 25, 10].indexOf(+v); ms.value = String(ix); } }
+      if (em) { var ms = document.querySelector('select[data-mat="' + em[1] + '"]'); if (ms) { var ix = U().mats.map(function (q) { return q[1]; }).indexOf(+v); ms.value = String(ix); } }
       touch(false);
     }
   });
   document.addEventListener('change', function (e) {
     var t = e.target;
-    if (t.id === 'sym') { state.model.symbolic = t.checked; state.model.members.forEach(function (b) { if (t.checked) { b.E = 1; b.I = 1; } else { b.E = 200; b.I = 100; } }); touch(true); return; }
-    if (t.dataset.mat !== undefined) { var mv = +t.value, ME = [200, 70, 25, 10]; if (mv >= 0) { state.model.members[+t.dataset.mat].E = ME[mv]; touch(true); } return; }
+    if (t.id === 'sym') { state.model.symbolic = t.checked; state.model.members.forEach(function (b) { if (t.checked) { b.E = 1; b.I = 1; } else if (state.model.units === 'us') { b.E = 29000; b.I = 1000; } else { b.E = 200; b.I = 100; } }); touch(true); return; }
+    if (t.dataset.mat !== undefined) { var mv = +t.value, ME = U().mats.map(function (q) { return q[1]; }); if (mv >= 0) { state.model.members[+t.dataset.mat].E = ME[mv]; touch(true); } return; }
     if (t.dataset.sup !== undefined) { var i = +t.dataset.sup, v = +t.value; if (v >= 0) { var n = state.model.nodes[i]; n.rest = supList()[v][1].slice(); n.settle = n.settle.map(function (s, d) { return n.rest[d] ? s : 0; }); touch(true); } return; }
     if (t.dataset.ltype !== undefined) { var mb = state.model.members[+t.dataset.ltype]; var ty = t.value; mb.load = ty === 'udl' ? { type: 'udl', w: 0 } : ty === 'tri' ? { type: 'tri', w1: 0, w2: 0 } : ty === 'point' ? { type: 'point', P: 0, a: 0 } : ty === 'moment' ? { type: 'moment', M: 0, a: 0 } : ty === 'fem' ? { type: 'fem', fem: [0, 0, 0, 0] } : { type: 'none' }; touch(true); return; }
     if (t.dataset.p && t.tagName === 'SELECT') { setPath(state.model, t.dataset.p, +t.value); touch(false); }
@@ -564,9 +588,12 @@
     if (d.mode) {
       if (d.mode === m.mode) return;
       var nm = frame ? { mode: 'beam' } : { mode: 'frame' };
-      var base = nm.mode === 'beam' ? PR.ex61.model : PR.ex71.model;
-      state.model = clone(base); state.preset = 'custom'; state.dirty = true; refresh(true); return;
+      var base = nm.mode === 'beam' ? PR.ex61.model : PR.ex71.model, un = m.units;
+      state.model = clone(base); state.preset = 'custom'; state.dirty = true;
+      if (un === 'us') { state.model.units = 'us'; if (nm.mode === 'frame') usFrameDefaults(state.model); }
+      refresh(true); return;
     }
+    if (d.units) { setUnits(d.units); return; }
     if (d.preset) { loadPreset(d.preset); if (d.go) setTab(d.go); return; }
     if (d.addnode) {
       var last = m.nodes[m.nodes.length - 1] || { x: 0, y: 0 };
@@ -595,6 +622,6 @@
   }
   document.querySelectorAll('nav button').forEach(function (b) { b.dataset.tab = b.dataset.tab; });
 
-  window.StiffApp = { state: state, fmt: fmt, clone: clone, loadModel: function (model, key) { state.model = clone(model); state.preset = key || 'custom'; state.dirty = true; refresh(true); } };
+  window.StiffApp = { U: U, state: state, fmt: fmt, clone: clone, loadModel: function (model, key) { state.model = clone(model); state.preset = key || 'custom'; state.dirty = true; refresh(true); } };
   refresh(true);
 })();

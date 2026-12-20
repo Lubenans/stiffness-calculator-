@@ -67,7 +67,7 @@
   function renderLearn() {
     var h = '<div class="bar" style="margin-bottom:12px"><div class="fld"><span class="lab">Imposed unit displacement</span><div class="seg" id="lrnSeg">';
     DN.forEach(function (n, q) { h += '<button data-lrnj="' + q + '" aria-pressed="' + (LS.j === q) + '">' + n + ' = 1</button>'; });
-    h += '</div></div><label class="range">L (m) <input type="range" id="lrnL" min="2" max="10" step="0.5" value="' + LS.L + '"> <span id="lrnLv">' + LS.L + '</span></label><label class="range">EI (units) <input type="range" id="lrnK" min="1" max="5" step="0.5" value="' + LS.k + '"> <span id="lrnKv">' + LS.k + '</span></label></div><div id="lrnOut"></div>';
+    h += '</div></div><label class="range">L (' + A.U().len + ') <input type="range" id="lrnL" min="2" max="10" step="0.5" value="' + LS.L + '"> <span id="lrnLv">' + LS.L + '</span></label><label class="range">EI (units) <input type="range" id="lrnK" min="1" max="5" step="0.5" value="' + LS.k + '"> <span id="lrnKv">' + LS.k + '</span></label></div><div id="lrnOut"></div>';
     $('#v-learn').innerHTML = panel('Where the stiffness coefficients come from', '', h) +
       panel('Why the matrix is symmetric', '', '<p class="note" style="margin:0"><span class="en">Force at end i caused by a unit displacement at end j equals the force at end j caused by a unit displacement at end i (Maxwell-Betti). Change L and watch 12EI/L³ drop quickly while 4EI/L changes slowly.</span></p>');
     $('#lrnOut').innerHTML = learnOut();
@@ -125,14 +125,14 @@
   function dofName(r, c) { var l = r.label[c], nm = r.frame ? ['horizontal displacement', 'vertical displacement', 'rotation'] : ['vertical displacement', 'rotation']; return nm[l.dof] + ' at node ' + (l.node + 1); }
   function buildQs() {
     var r = A.state.res, m = A.state.model, sym = m.symbolic && !r.frame, qs = [], i;
-    var b = r.members[0], EIs = sym ? fmt(b.EI) + ' (in units of EI)' : fmt(b.EI) + ' kN.m2';
+    var b = r.members[0], EIs = sym ? fmt(b.EI) + ' (in units of EI)' : fmt(b.EI) + ' ' + A.U().EI;
     var base = 'Member 1 has L = ' + fmt(b.L) + ' m and EI = ' + EIs + '. ';
     qs.push({ q: base + 'Calculate 12EI/L³.', a: 12 * b.EI / Math.pow(b.L, 3), hint: '12EI/L³ with the values above.' });
     qs.push({ q: 'For the same member, calculate 6EI/L².', a: 6 * b.EI / (b.L * b.L), hint: '6EI/L².' });
     qs.push({ q: 'Calculate 4EI/L.', a: 4 * b.EI / b.L, hint: '4EI/L.' });
     qs.push({ q: 'Calculate 2EI/L.', a: 2 * b.EI / b.L, hint: '2EI/L.' });
     if (r.frame) {
-      qs.push({ q: 'Member 1 has A = ' + fmt(A.state.model.members[0].A) + ' x 10^-6 m2 and E = ' + fmt(A.state.model.members[0].E) + ' GPa. Calculate AE/L in kN/m.', a: b.EA / b.L, hint: 'Convert E to kN/m2 first: 1 GPa = 1e6 kN/m2.' });
+      qs.push({ q: 'Member 1 has A = ' + fmt(A.state.model.members[0].A) + ' ' + A.U().At + ' and E = ' + fmt(A.state.model.members[0].E) + ' ' + A.U().E + '. Calculate AE/L in ' + A.U().dist + '.', a: b.EA / b.L, hint: (A.state.model.units === 'us' ? 'E in ksi times A in in2 gives AE in kip. Divide by L in ft.' : 'Convert E to kN/m2 first: 1 GPa = 1e6 kN/m2.') });
       qs.push({ q: 'Calculate λx = (xF - xN)/L for member 1.', a: b.cx, hint: 'Far node x minus near node x, divided by the member length.' });
       qs.push({ q: 'Calculate λy = (yF - yN)/L for member 1.', a: b.cy, hint: 'Far node y minus near node y, divided by the member length.' });
     }
@@ -144,7 +144,7 @@
     if (r.nu > 1 && Math.abs(r.K[0][1]) > 1e-9) qs.push({ q: 'What is K(1,2)' + (sym ? ' (multiple of EI)' : '') + '?', a: r.K[0][1], hint: 'Entries whose row code is 1 and column code is 2.' });
     qs.push({ q: 'What is K(' + r.nu + ',' + r.nu + ')' + (sym ? ' (multiple of EI)' : '') + '?', a: r.K[r.nu - 1][r.nu - 1], hint: 'The last unknown DOF. Add every member entry with that code on the diagonal.' });
     for (i = 0; i < r.nu; i++) if (Math.abs(r.Qk[i]) > 1e-9) { qs.push({ q: 'What is the known force Qk at code ' + (i + 1) + ' (' + dofName(r, i + 1) + '), including any reversed FEM?', a: r.Qk[i], hint: 'Applied load plus the reversed fixed-end force. Check the arrow direction for the sign.' }); break; }
-    qs.push({ q: 'Solve Qk = K11 Du. What is D1' + (sym ? ' (multiple of 1/EI)' : ' (m or rad)') + '?', a: r.Du[0], hint: 'Write the first row of Qk = K11 Du and solve all ' + r.nu + ' equations together.' });
+    qs.push({ q: 'Solve Qk = K11 Du. What is D1' + (sym ? ' (multiple of 1/EI)' : ' (' + A.U().len + ' or rad)') + '?', a: r.Du[0], hint: 'Write the first row of Qk = K11 Du and solve all ' + r.nu + ' equations together.' });
     if (r.nu > 1) qs.push({ q: 'What is D' + r.nu + ' (' + dofName(r, r.nu) + ')' + (sym ? ' (multiple of 1/EI)' : '') + '?', a: r.Du[r.nu - 1], hint: 'From the same solved vector Du.' });
     var bi = 0; r.R.forEach(function (v, q) { if (Math.abs(v) > Math.abs(r.R[bi])) bi = q; });
     qs.push({ q: 'What is the final reaction at code ' + (r.nu + bi + 1) + ' (' + dofName(r, r.nu + bi + 1) + ')? Include the original fixed-end force.', a: r.R[bi], hint: 'Qu = K21 Du + K22 Dk, then add the original FEM at supports of loaded members.' });
