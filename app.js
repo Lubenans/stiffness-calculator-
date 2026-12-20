@@ -279,13 +279,14 @@
     });
     /* support reactions */
     if (o.react && r && r.nodeR) {
-      var RC = '#1F4E79', RL = frame ? 46 : 54, RT = 32;
+      var RC = '#1F4E79';
       m.nodes.forEach(function (n, j) {
         var px = X(n.x), py = Y(frame ? n.y : 0), nr = r.nodeR[j], fxv = null, fyv = null, mv = null;
         if (frame) { fxv = nr[0]; fyv = nr[1]; mv = nr[2]; } else { fyv = nr[0]; mv = nr[1]; }
+        var hasM = mv !== null && mv !== undefined && Math.abs(mv) > 1e-9, RT = hasM ? 44 : 32, RL = hasM ? (frame ? 40 : 38) : (frame ? 46 : 54), flip = px > W - 110;
         if (fyv !== null && fyv !== undefined && Math.abs(fyv) > 1e-9) {
           var up = fyv > 0, y0 = up ? py + RT + RL : py - RT - RL, y1 = up ? py + RT : py - RT;
-          s += '<line x1="' + px + '" y1="' + y0 + '" x2="' + px + '" y2="' + y1 + '" stroke="' + RC + '" stroke-width="2.4" marker-end="url(#ahR)"/><text x="' + (px + 9) + '" y="' + (up ? y0 + 4 : y0 - 2) + '" font-size="12" font-weight="700" style="fill:' + RC + '">' + fmt(Math.abs(fyv), 4) + ' kN</text>';
+          s += '<line x1="' + px + '" y1="' + y0 + '" x2="' + px + '" y2="' + y1 + '" stroke="' + RC + '" stroke-width="2.4" marker-end="url(#ahR)"/><text x="' + (flip ? px - 9 : px + 9) + '" y="' + (up ? y0 + 4 : y0 - 2) + '" font-size="12" font-weight="700" text-anchor="' + (flip ? 'end' : 'start') + '" style="fill:' + RC + '">' + fmt(Math.abs(fyv), 4) + ' kN</text>';
         }
         if (fxv !== null && fxv !== undefined && Math.abs(fxv) > 1e-9) {
           var rt = fxv > 0, x0 = rt ? px - RT - RL : px + RT + RL, x1 = rt ? px - RT : px + RT;
@@ -293,7 +294,7 @@
         }
         if (mv !== null && mv !== undefined && Math.abs(mv) > 1e-9) {
           var cw = mv > 0, q = 26;
-          s += '<path d="M' + (px + q) + ' ' + py + ' A' + q + ' ' + q + ' 0 1 ' + (cw ? 0 : 1) + ' ' + (px - q * 0.2) + ' ' + (py + (cw ? -1 : 1) * q * 0.98) + '" fill="none" stroke="' + RC + '" stroke-width="2.4" marker-end="url(#ahR)"/><text x="' + (px + q + 6) + '" y="' + (py + q + 12) + '" font-size="12" font-weight="700" style="fill:' + RC + '">' + fmt(Math.abs(mv), 4) + ' kN.m</text>';
+          s += '<path d="M' + (px + q) + ' ' + py + ' A' + q + ' ' + q + ' 0 1 ' + (cw ? 0 : 1) + ' ' + (px - q * 0.2) + ' ' + (py + (cw ? -1 : 1) * q * 0.98) + '" fill="none" stroke="' + RC + '" stroke-width="2.4" marker-end="url(#ahR)"/><text x="' + (flip ? px - q - 6 : px + q + 6) + '" y="' + (py + q + 12) + '" font-size="12" font-weight="700" text-anchor="' + (flip ? 'end' : 'start') + '" style="fill:' + RC + '">' + fmt(Math.abs(mv), 4) + ' kN.m</text>';
         }
       });
     }
